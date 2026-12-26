@@ -21,7 +21,51 @@
 <div class="table-wrap" style="margin-top:13px"><table><thead><tr><th>الكود</th><th>الاسم</th><th>تاريخ ووقت الدخول</th><th>وقت الخروج</th><th>البرنامج</th><th>المستوى</th><th>سبب الزيارة</th><th class="no-print">الإجراء</th></tr></thead><tbody id="visitorRows"></tbody></table><div id="empty" class="empty hidden">لا توجد زيارات مطابقة للفلاتر.</div></div></section></div></main>
 <script>
 'use strict';let sessionToken='',visitors=[];const $=id=>document.getElementById(id);
-function gas(fn,...args){return new Promise((resolve,reject)=>{try{google.script.run.withSuccessHandler(resolve).withFailureHandler(e=>reject(new Error(e&&e.message?e.message:String(e))))[fn](...args)}catch(e){reject(e)}})}
+const VISITOR_API_URL='https://script.google.com/macros/s/AKfycbxGsnUddWLI7Xqsu-j5HVEf3WKNvNxcjTc_68MManiLUc1dCLttfOC5EpGbjCuHF7m6uQ/exec';
+function gas(fn,...args){
+  return new Promise((resolve,reject)=>{
+    const requestId=('v'+Date.now().toString(36)+Math.random().toString(36).slice(2)).replace(/[^a-zA-Z0-9_-]/g,'');
+    const callback='visitorJsonp_'+requestId;
+    let finished=false,script=null,timeoutId=null,pollId=null;
+    const cleanup=()=>{
+      if(finished)return;
+      finished=true;
+      if(timeoutId)clearTimeout(timeoutId);
+      if(pollId)clearTimeout(pollId);
+      if(script&&script.parentNode)script.parentNode.removeChild(script);
+      try{delete window[callback]}catch(_){window[callback]=undefined}
+    };
+    const fail=message=>{cleanup();reject(new Error(message))};
+    const finish=result=>{
+      if(!result||result.pending)return;
+      cleanup();
+      if(result.success)resolve(result.data);
+      else reject(new Error(result.message||'تعذر تنفيذ الطلب.'));
+    };
+    window[callback]=finish;
+    const poll=()=>{
+      if(finished)return;
+      if(script&&script.parentNode)script.parentNode.removeChild(script);
+      script=document.createElement('script');
+      script.async=true;
+      script.src=VISITOR_API_URL+'?poll='+encodeURIComponent(requestId)+'&callback='+encodeURIComponent(callback)+'&_='+Date.now();
+      script.onerror=()=>fail('تعذر استلام نتيجة الطلب من Google Apps Script. تحقق من نشر التطبيق وإتاحته.');
+      document.head.appendChild(script);
+      pollId=setTimeout(poll,800);
+    };
+    timeoutId=setTimeout(()=>fail('انتهت مهلة الاتصال بالخادم. أعد المحاولة، وإذا استمرت المشكلة راجع نشر Web App.'),35000);
+    fetch(VISITOR_API_URL,{
+      method:'POST',
+      mode:'no-cors',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({requestId:requestId,action:fn,args:args})
+    }).then(()=>{
+      if(!finished)poll();
+    }).catch(error=>{
+      fail('تعذر إرسال الطلب إلى Google Apps Script: '+(error&&error.message?error.message:String(error)));
+    });
+  });
+}
 function showMessage(el,msg,type){el.textContent=msg;el.className='status'+(type?' '+type:'');el.classList.remove('hidden')}function hideMessage(el){el.classList.add('hidden')}
 function localDate(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}function localTime(){const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(11,16)}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
