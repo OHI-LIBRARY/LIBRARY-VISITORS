@@ -172,4 +172,25 @@ $('saveBulkBtn').addEventListener('click',async()=>{hideMessage($('formMsg'));co
 $('refreshBtn').addEventListener('click',loadVisitors);['searchText','fromDate','toDate','filterYear','filterGender','filterProgram','filterLevel','filterReason'].forEach(id=>$(id).addEventListener(id==='searchText'?'input':'change',render));
 $('visitorRows').addEventListener('change',e=>{if(e.target.classList.contains('visitor-select'))updateSelectionCount()});$('selectAllVisitors').addEventListener('change',e=>{document.querySelectorAll('.visitor-select:not(:disabled)').forEach(c=>c.checked=e.target.checked);updateSelectionCount()});$('checkoutSelectedBtn').addEventListener('click',async()=>{const rows=[...document.querySelectorAll('.visitor-select:checked')].map(c=>Number(c.dataset.row));if(!rows.length)return;if(!confirm('تأكيد تسجيل خروج '+rows.length+' طالب؟'))return;const b=$('checkoutSelectedBtn');b.disabled=true;try{const r=await gas('checkoutVisitorsBulk',sessionToken,rows);showMessage($('listMsg'),r.message,'ok');$('selectAllVisitors').checked=false;await loadVisitors()}catch(e){showMessage($('listMsg'),e.message,'error')}finally{b.disabled=false;updateSelectionCount()}});$('exportBtn').addEventListener('click',()=>{const rows=filteredVisitors(),head=['الكود','الاسم','تاريخ ووقت الدخول','وقت الخروج','البرنامج','المستوى','الجنس','سبب الزيارة'];const csv=[head,...rows.map(v=>[v.code,v.name,v.entry,v.exit,v.program,v.level,v.gender||'غير محدد',v.reason])].map(r=>r.map(x=>'+String(x??).replace(/"/g,)+').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='تقرير_زيارات_المكتبة.csv';a.click();URL.revokeObjectURL(url)});$('visitorRows').addEventListener('click',async e=>{const b=e.target.closest('button[data-action]');if(!b)return;const row=Number(b.dataset.row);b.disabled=true;try{if(b.dataset.action==='checkout'){const r=await gas('checkoutVisitor',sessionToken,row);showMessage($('listMsg'),r.message,'ok')}else{const cur=b.dataset.entry;const suggested=cur||localDate()+'T'+localTime();const value=prompt('أدخل التاريخ والوقت بصيغة YYYY-MM-DDTHH:MM',suggested);if(value===null)return;const r=await gas('updateVisitorEntryTime',sessionToken,row,value);showMessage($('listMsg'),r.message,'ok')}await loadVisitors()}catch(e){showMessage($('listMsg'),e.message,'error')}finally{b.disabled=false}});
 $('printBtn').addEventListener('click',()=>{const rows=filteredVisitors();$('printMeta').textContent=`عدد الزيارات: ${rows.length} | الفترة: ${$('fromDate').value||'كل الفترة'} إلى ${$('toDate').value||'اليوم'} | البرنامج: ${$('filterProgram').value||'كل البرامج'} | الجنس: ${$('filterGender').value||'الكل'} | السنة: ${$('filterYear').value||'كل السنوات'}`;window.print()});
-</script></body></html>
+</script><style id="ma-branding-final">
+/* Final brand sizing and ownership footer */
+.hero{grid-template-columns:120px minmax(0,1fr) 120px!important;min-height:132px!important}
+.hero img{width:112px!important;height:108px!important;max-width:112px!important;max-height:108px!important;object-fit:contain!important;animation:none!important;filter:none!important}
+.login-brand img{width:124px!important;height:124px!important;animation:none!important;filter:none!important}
+.report-brand{grid-template-columns:125px minmax(0,1fr) 125px!important}
+.report-brand img{width:116px!important;height:92px!important;max-width:116px!important;max-height:92px!important;opacity:1!important;filter:none!important}
+.ma-copyright{width:100%;padding:16px 12px 20px;text-align:center;color:#71858b;font:600 11px Montserrat,Arial,sans-serif;letter-spacing:.35px;direction:ltr}
+@media(max-width:640px){
+ .hero{grid-template-columns:76px minmax(0,1fr) 76px!important;min-height:104px!important}
+ .hero img{width:72px!important;height:72px!important;max-width:72px!important;max-height:72px!important}
+ .login-brand img{width:108px!important;height:108px!important}
+ .report-brand{grid-template-columns:88px minmax(0,1fr) 88px!important;gap:8px!important}
+ .report-brand img{width:82px!important;height:70px!important;max-width:82px!important;max-height:70px!important}
+}
+@media print{
+ .ma-copyright{position:fixed;bottom:0;left:0;right:0;padding:5px 0 0;margin:0;background:#fff!important;color:#65777d!important;font-size:9px!important;border-top:1px solid #dce8e5;direction:ltr}
+ .report-brand{grid-template-columns:125px minmax(0,1fr) 125px!important}
+ .report-brand img{width:116px!important;height:92px!important;max-width:116px!important;max-height:92px!important}
+}
+</style>
+<footer class="ma-copyright" aria-label="Copyright">© 2026 MA · All Rights Reserved</footer></body></html>
