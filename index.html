@@ -154,6 +154,7 @@ function gas(fn,...args){
       else reject(new Error(result.message||'تعذر تنفيذ الطلب.'));
     };
     window[callback]=finish;
+    let pollDelay=350;
     const poll=()=>{
       if(finished)return;
       if(script&&script.parentNode)script.parentNode.removeChild(script);
@@ -162,7 +163,8 @@ function gas(fn,...args){
       script.src=VISITOR_API_URL+'?poll='+encodeURIComponent(requestId)+'&callback='+encodeURIComponent(callback)+'&_='+Date.now();
       script.onerror=()=>fail('تعذر استلام نتيجة الطلب من Google Apps Script. تحقق من نشر التطبيق وإتاحته.');
       document.head.appendChild(script);
-      pollId=setTimeout(poll,800);
+      pollId=setTimeout(poll,pollDelay);
+      pollDelay=Math.min(1500,Math.round(pollDelay*1.45));
     };
     timeoutId=setTimeout(()=>fail('انتهت مهلة الاتصال بالخادم. أعد المحاولة، وإذا استمرت المشكلة راجع نشر Web App.'),35000);
     fetch(VISITOR_API_URL,{
@@ -199,7 +201,7 @@ function render(){const rows=filteredVisitors();$('visitorRows').innerHTML=rows.
 function updateDashboard(rows){$('statTotal').textContent=rows.length;$('statMale').textContent=rows.filter(v=>v.gender==='ذكر').length;$('statFemale').textContent=rows.filter(v=>v.gender==='أنثى').length;$('statOpen').textContent=rows.filter(v=>!v.exit).length;drawBars('reasonChart',rows.map(v=>v.reason.split(':')[0]));drawBars('programChart',rows.map(v=>v.program))}
 function drawBars(id,values){const counts={};values.forEach(v=>{if(v)counts[v]=(counts[v]||0)+1});const items=Object.entries(counts).sort((a,b)=>b[1]-a[1]);const max=Math.max(1,...items.map(x=>x[1]));$(id).innerHTML=items.length?items.map(([label,n])=>`<div class="bar-row"><span>${esc(label)}</span><div class="bar-track"><div class="bar-fill" style="width:${n/max*100}%"></div></div><b>${n}</b></div>`).join(''):'<span class="subtle">لا توجد بيانات</span>'}
 function updateSelectionCount(){const n=document.querySelectorAll('.visitor-select:checked').length;$('checkoutSelectedBtn').textContent=`تسجيل خروج المحددين (${n})`;$('checkoutSelectedBtn').disabled=!n}
-async function loadVisitors(){hideMessage($('listMsg'));try{visitors=await gas('getVisitors',sessionToken);const years=[...new Set(visitors.map(v=>(v.entry||'').slice(0,4)).filter(Boolean))].sort().reverse();$('filterYear').innerHTML='<option value="">كل السنوات</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');render()}catch(e){showMessage($('listMsg'),e.message,'error')}}
+async function loadVisitors(){hideMessage($('listMsg'));try{const collected=[];let offset=0,more=true;while(more){const page=await gas('getVisitors',sessionToken,offset,250);if(Array.isArray(page)){collected.push(...page);more=false}else{collected.push(...(page.records||[]));more=page.nextOffset!==null&&page.nextOffset!==undefined;offset=page.nextOffset??0;}}visitors=collected;const years=[...new Set(visitors.map(v=>(v.entry||'').slice(0,4)).filter(Boolean))].sort().reverse();$('filterYear').innerHTML='<option value="">كل السنوات</option>'+years.map(y=>`<option value="${y}">${y}</option>`).join('');render()}catch(e){showMessage($('listMsg'),e.message,'error')}}
 function setButtonLoading(button,label){if(!button||button.dataset.busy==='1')return null;const original=button.innerHTML;button.dataset.busy='1';button.dataset.originalHtml=original;button.classList.add('is-loading');button.disabled=true;button.setAttribute('aria-busy','true');button.innerHTML=esc(label);return ()=>{button.innerHTML=original;button.classList.remove('is-loading');button.disabled=false;button.removeAttribute('aria-busy');delete button.dataset.busy;delete button.dataset.originalHtml}}
 $('togglePassword').addEventListener('click',()=>{const field=$('password'),show=field.type==='password';field.type=show?'text':'password';$('togglePassword').setAttribute('aria-label',show?'إخفاء كلمة المرور':'إظهار كلمة المرور');$('togglePassword').title=show?'إخفاء كلمة المرور':'إظهار كلمة المرور'});
 $('loginBtn').addEventListener('click',async()=>{const b=$('loginBtn');const done=setButtonLoading(b,'جاري الدخول...');if(!done)return;hideMessage($('loginMsg'));try{const r=await gas('loginVisitorAdmin',$('password').value);sessionToken=r.token;$('loginCard').classList.add('hidden');$('app').classList.remove('hidden');$('visitDate').value=localDate();for(let i=0;i<10;i++)addBulkRow();await loadVisitors()}catch(e){showMessage($('loginMsg'),e.message,'error')}finally{done()}});$('password').addEventListener('keydown',e=>{if(e.key==='Enter')$('loginBtn').click()});
